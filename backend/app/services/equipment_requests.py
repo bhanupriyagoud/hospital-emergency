@@ -1,0 +1,569 @@
+"""Service layer for gallery real-time availability, equipment requests, safe assignment & condition returns."""
+
+from datetime import datetime, timezone
+import secrets
+import uuid
+
+from fastapi import HTTPException, status
+from sqlalchemy import desc, func, or_, select
+from sqlalchemy.orm import Session
+
+from app.models.enums import (
+    ActivityTone,
+    EquipmentAssignmentStatus,
+    EquipmentAssignmentTarget,
+    EquipmentRequestStatus,
+    EquipmentStatus,
+    HospitalRole,
+)
+from app.models.equipment import (
+    EquipmentAssignment,
+    EquipmentDevice,
+    EquipmentRequest,
+)
+from app.models.patient import Encounter, Patient
+from app.models.user import User
+from app.schemas.equipment_requests import (
+    CategoryAvailabilityResponse,
+    DepartmentAvailabilityRow,
+    EquipmentConditionReturnPayload,
+    EquipmentRequestAssignPayload,
+    EquipmentRequestCreatePayload,
+    EquipmentRequestResponse,
+    EquipmentRequestReviewPayload,
+)
+from app.services.equipment import (
+    EQUIPMENT_STATUS_LABELS,
+    _active_assignments_by_device,
+    _category_quantities,
+    _log_audit,
+    _to_device_response,
+    resolve_default_image_url,
+    resolve_default_usage_description,
+)
+
+# Map gallery display names to canonical database categories & aliases
+_CATEGORY_ALIAS_GROUPS: dict[str, tuple[str, ...]] = {
+    "ventilator": ("ventilators", "ventilator"),
+    "ventilators": ("ventilators", "ventilator"),
+    "patient monitor": ("cardiac monitors", "patient monitors", "cardiac monitor", "patient monitor"),
+    "cardiac monitors": ("cardiac monitors", "patient monitors", "cardiac monitor", "patient monitor"),
+    "patient monitors": ("cardiac monitors", "patient monitors", "cardiac monitor", "patient monitor"),
+    "defibrillator": ("defibrillators", "defibrillator"),
+    "defibrillators": ("defibrillators", "defibrillator"),
+    "ecg machine": ("ecg machines", "ecg machine"),
+    "ecg machines": ("ecg machines", "ecg machine"),
+    "infusion pump": ("infusion pumps", "infusion pump"),
+    "infusion pumps": ("infusion pumps", "infusion pump"),
+    "syringe pump": ("syringe pumps", "syringe pump"),
+    "syringe pumps": ("syringe pumps", "syringe pump"),
+    "oxygen cylinder": ("oxygen cylinders", "oxygen cylinder"),
+    "oxygen cylinders": ("oxygen cylinders", "oxygen cylinder"),
+    "suction machine": ("suction machines", "suction machine"),
+    "suction machines": ("suction machines", "suction machine"),
+    "portable ultrasound": ("portable ultrasound machines", "portable ultrasound"),
+    "portable ultrasound machines": ("portable ultrasound machines", "portable ultrasound"),
+    "x-ray machine": ("x-ray machines", "x-ray machine", "xray machines"),
+    "hospital bed": ("hospital beds", "hospital bed"),
+    "wheelchair": ("wheelchairs", "wheelchair"),
+    "wheelchairs": ("wheelchairs", "wheelchair"),
+    "stretcher": ("patient stretchers", "stretchers", "patient stretcher", "stretcher"),
+    "stretchers": ("patient stretchers", "stretchers", "patient stretcher", "stretcher"),
+    "patient stretchers": ("patient stretchers", "stretchers", "patient stretcher", "stretcher"),
+    "nebulizer": ("nebulizers", "nebulizer"),
+    "nebulizers": ("nebulizers", "nebulizer"),
+    "pulse oximeter": ("pulse oximeters", "pulse oximeter"),
+    "pulse oximeters": ("pulse oximeters", "pulse oximeter"),
+}
+
+REQUEST_STATUS_LABELS: dict[EquipmentRequestStatus, str] = {
+    EquipmentRequestStatus.PENDING: "Pending",
+    EquipmentRequestStatus.APPROVED: "Approved",
+    EquipmentRequestStatus.REJECTED: "Rejected",
+    EquipmentRequestStatus.ASSIGNED: "Assigned",
+    EquipmentRequestStatus.RETURNED: "Returned",
+    EquipmentRequestStatus.CANCELLED: "Cancelled",
+}
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _aliases_for(category: str) -> tuple[str, ...]:
+    key = category.strip().lower()
+    if key in _CATEGORY_ALIAS_GROUPS:
+        return _CATEGORY_ALIAS_GROUPS[key]
+    return (key, f"{key}s")
+
+
+def _matching_devices(db: Session, category: str) -> list[EquipmentDevice]:
+    aliases = _aliases_for(category)
+    return list(
+        db.execute(
+            select(EquipmentDevice)
+            .where(func.lower(EquipmentDevice.category).in_(aliases))
+            .order_by(EquipmentDevice.equipment_code)
+        )
+        .scalars()
+        .all()
+    )
+
+
+def _to_request_response(req: EquipmentRequest) -> EquipmentRequestResponse:
+    return EquipmentRequestResponse(
+        id=req.id,
+        request_code=req.request_code,
+        category=req.category,
+        requested_quantity=req.requested_quantity,
+        department=req.department,
+        patient_code=req.patient_code,
+        encounter_id=req.encounter_id,
+        purpose=req.purpose,
+        status=req.status,
+        status_label=REQUEST_STATUS_LABELS.get(req.status, req.status.value),
+        requested_by_user_id=req.requested_by_user_id,
+        requested_by_name=req.requested_by_name,
+        reviewed_by_name=req.reviewed_by_name,
+        reviewed_at=req.reviewed_at,
+        review_notes=req.review_notes,
+        assigned_device_codes=req.assigned_device_codes,
+        assigned_at=req.assigned_at,
+        returned_at=req.returned_at,
+        created_at=req.created_at,
+        updated_at=req.updated_at,
+    )
+
+
+def _resolve_patient_or_encounter(
+    db: Session, code_raw: str | None
+) -> tuple[str | None, uuid.UUID | None, uuid.UUID | None]:
+    """Resolve optional patient ID or encounter/case code without crashing if not found."""
+    if not code_raw or not code_raw.strip():
+        return None, None, None
+    cleaned = code_raw.strip().upper()
+    enc = db.execute(
+        select(Encounter).where(func.upper(Encounter.encounter_code) == cleaned)
+    ).scalar_one_or_none()
+    if enc is not None:
+        return cleaned, enc.patient_id, enc.id
+    pat = db.execute(
+        select(Patient).where(func.upper(Patient.patient_code) == cleaned)
+    ).scalar_one_or_none()
+    if pat is not None:
+        latest_enc = db.execute(
+            select(Encounter)
+            .where(Encounter.patient_id == pat.id)
+            .order_by(desc(Encounter.arrived_at))
+            .limit(1)
+        ).scalar_one_or_none()
+        return pat.patient_code, pat.id, latest_enc.id if latest_enc else None
+    return cleaned, None, None
+
+
+def get_category_availability(
+    db: Session, category: str
+) -> CategoryAvailabilityResponse:
+    devices = _matching_devices(db, category)
+    active_map = _active_assignments_by_device(db, [d.id for d in devices])
+    qty_map = _category_quantities(db)
+
+    total = len(devices)
+    available = sum(1 for d in devices if d.status == EquipmentStatus.AVAILABLE)
+    in_use = sum(1 for d in devices if d.status == EquipmentStatus.IN_USE)
+    reserved = sum(1 for d in devices if d.status == EquipmentStatus.RESERVED)
+    under_maint = sum(1 for d in devices if d.status == EquipmentStatus.UNDER_MAINTENANCE)
+    pending_insp = sum(1 for d in devices if d.status == EquipmentStatus.PENDING_INSPECTION)
+    unavailable = sum(1 for d in devices if d.status == EquipmentStatus.UNAVAILABLE)
+
+    dept_buckets: dict[str, DepartmentAvailabilityRow] = {}
+    for d in devices:
+        row = dept_buckets.setdefault(
+            d.department,
+            DepartmentAvailabilityRow(
+                department=d.department,
+                total=0,
+                available=0,
+                in_use=0,
+                reserved=0,
+                under_maintenance=0,
+                unavailable=0,
+            ),
+        )
+        row.total += 1
+        if d.status == EquipmentStatus.AVAILABLE:
+            row.available += 1
+        elif d.status == EquipmentStatus.IN_USE:
+            row.in_use += 1
+        elif d.status == EquipmentStatus.RESERVED:
+            row.reserved += 1
+        elif d.status == EquipmentStatus.UNDER_MAINTENANCE:
+            row.under_maintenance += 1
+        elif d.status in (EquipmentStatus.UNAVAILABLE, EquipmentStatus.PENDING_INSPECTION):
+            row.unavailable += 1
+
+    if total == 0:
+        condition = "No physical units registered in database yet"
+    elif under_maint > 0:
+        condition = f"{total - under_maint - unavailable} operational · {under_maint} under maintenance"
+    elif unavailable > 0:
+        condition = f"{total - unavailable} operational · {unavailable} out of service"
+    elif pending_insp > 0:
+        condition = f"{available} ready · {pending_insp} awaiting inspection"
+    else:
+        condition = "All registered units operational"
+
+    last_updated = max((d.updated_at for d in devices), default=None)
+
+    return CategoryAvailabilityResponse(
+        category=category.strip(),
+        image_url=resolve_default_image_url(category),
+        usage_description=resolve_default_usage_description(category),
+        total_quantity=total,
+        available_quantity=available,
+        in_use_quantity=in_use,
+        reserved_quantity=reserved,
+        under_maintenance_quantity=under_maint,
+        pending_inspection_quantity=pending_insp,
+        unavailable_quantity=unavailable,
+        condition_summary=condition,
+        department_summary=sorted(dept_buckets.values(), key=lambda x: x.department),
+        devices=[
+            _to_device_response(d, active_map.get(d.id), qty_map.get(d.category.strip().lower()))
+            for d in devices
+        ],
+        last_updated_at=last_updated,
+    )
+
+
+def create_equipment_request(
+    db: Session, payload: EquipmentRequestCreatePayload, actor: User
+) -> EquipmentRequestResponse:
+    devices = _matching_devices(db, payload.category)
+    available_count = sum(1 for d in devices if d.status == EquipmentStatus.AVAILABLE)
+
+    # Reject requests asking for MORE than currently available when stock > 0.
+    # When 0 are available, allow staff to submit a Pending request for review.
+    if available_count > 0 and payload.requested_quantity > available_count:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Cannot request {payload.requested_quantity} unit(s): "
+                f"only {available_count} {payload.category} currently available."
+            ),
+        )
+
+    code_val, _pat_id, enc_id = _resolve_patient_or_encounter(db, payload.patient_code)
+    req_code = f"EQR-{_utcnow().strftime('%Y%m%d')}-{secrets.token_hex(2).upper()}"
+    req = EquipmentRequest(
+        request_code=req_code,
+        category=payload.category.strip(),
+        requested_quantity=payload.requested_quantity,
+        department=payload.department.strip(),
+        patient_code=code_val,
+        encounter_id=enc_id,
+        purpose=payload.purpose.strip(),
+        status=EquipmentRequestStatus.PENDING,
+        requested_by_user_id=actor.id,
+        requested_by_name=actor.full_name,
+    )
+    db.add(req)
+    db.commit()
+    db.refresh(req)
+    return _to_request_response(req)
+
+
+def list_equipment_requests(
+    db: Session,
+    actor: User,
+    *,
+    mine_only: bool = False,
+    req_status: EquipmentRequestStatus | None = None,
+) -> list[EquipmentRequestResponse]:
+    stmt = select(EquipmentRequest)
+    is_admin = actor.role == HospitalRole.ADMINISTRATOR
+    if mine_only or not is_admin:
+        stmt = stmt.where(EquipmentRequest.requested_by_user_id == actor.id)
+    if req_status is not None:
+        stmt = stmt.where(EquipmentRequest.status == req_status)
+    rows = db.execute(
+        stmt.order_by(desc(EquipmentRequest.created_at)).limit(200)
+    ).scalars().all()
+    return [_to_request_response(r) for r in rows]
+
+
+def _get_request_or_404(db: Session, request_id: uuid.UUID) -> EquipmentRequest:
+    req = db.execute(
+        select(EquipmentRequest)
+        .where(EquipmentRequest.id == request_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if req is None:
+        raise HTTPException(status_code=404, detail="Equipment request not found.")
+    return req
+
+
+def approve_equipment_request(
+    db: Session,
+    request_id: uuid.UUID,
+    payload: EquipmentRequestReviewPayload,
+    actor: User,
+) -> EquipmentRequestResponse:
+    req = _get_request_or_404(db, request_id)
+    if req.status != EquipmentRequestStatus.PENDING:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only Pending requests can be approved (current: {req.status.value}).",
+        )
+    req.status = EquipmentRequestStatus.APPROVED
+    req.reviewed_by_user_id = actor.id
+    req.reviewed_by_name = actor.full_name
+    req.reviewed_at = _utcnow()
+    req.review_notes = payload.notes.strip() if payload.notes else None
+    db.commit()
+    db.refresh(req)
+    return _to_request_response(req)
+
+
+def reject_equipment_request(
+    db: Session,
+    request_id: uuid.UUID,
+    payload: EquipmentRequestReviewPayload,
+    actor: User,
+) -> EquipmentRequestResponse:
+    req = _get_request_or_404(db, request_id)
+    if req.status != EquipmentRequestStatus.PENDING:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only Pending requests can be rejected (current: {req.status.value}).",
+        )
+    req.status = EquipmentRequestStatus.REJECTED
+    req.reviewed_by_user_id = actor.id
+    req.reviewed_by_name = actor.full_name
+    req.reviewed_at = _utcnow()
+    req.review_notes = payload.notes.strip() if payload.notes else None
+    db.commit()
+    db.refresh(req)
+    return _to_request_response(req)
+
+
+def cancel_equipment_request(
+    db: Session, request_id: uuid.UUID, actor: User
+) -> EquipmentRequestResponse:
+    req = _get_request_or_404(db, request_id)
+    if (
+        actor.role != HospitalRole.ADMINISTRATOR
+        and req.requested_by_user_id != actor.id
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You can only cancel your own equipment requests.",
+        )
+    if req.status not in (
+        EquipmentRequestStatus.PENDING,
+        EquipmentRequestStatus.APPROVED,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only Pending or Approved requests can be cancelled.",
+        )
+    req.status = EquipmentRequestStatus.CANCELLED
+    db.commit()
+    db.refresh(req)
+    return _to_request_response(req)
+
+
+def assign_device_for_request(
+    db: Session,
+    request_id: uuid.UUID,
+    payload: EquipmentRequestAssignPayload,
+    actor: User,
+) -> EquipmentRequestResponse:
+    """Transaction-safe assignment fulfilling an approved request and locking the device."""
+    req = _get_request_or_404(db, request_id)
+    if req.status != EquipmentRequestStatus.APPROVED:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only Approved requests can be assigned physical equipment.",
+        )
+
+    device = db.execute(
+        select(EquipmentDevice)
+        .where(EquipmentDevice.id == payload.device_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if device is None:
+        raise HTTPException(status_code=404, detail="Equipment device not found.")
+    if device.status != EquipmentStatus.AVAILABLE:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"{device.equipment_code} is not available "
+                f"(status: {EQUIPMENT_STATUS_LABELS[device.status]})."
+            ),
+        )
+
+    active_exists = db.execute(
+        select(EquipmentAssignment.id).where(
+            EquipmentAssignment.device_id == device.id,
+            EquipmentAssignment.status == EquipmentAssignmentStatus.ACTIVE,
+        )
+    ).first()
+    if active_exists is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Device already has an active assignment.",
+        )
+
+    code_val, pat_id, enc_id = _resolve_patient_or_encounter(
+        db, payload.patient_code or req.patient_code
+    )
+    target_type = (
+        EquipmentAssignmentTarget.PATIENT
+        if pat_id is not None or code_val
+        else EquipmentAssignmentTarget.DEPARTMENT
+    )
+
+    now = _utcnow()
+    prev_status = device.status
+    device.status = EquipmentStatus.IN_USE
+    device.department = req.department
+
+    db.add(
+        EquipmentAssignment(
+            device_id=device.id,
+            target_type=target_type,
+            patient_id=pat_id,
+            encounter_id=enc_id,
+            patient_code=code_val,
+            target_department=req.department,
+            assigned_by_user_id=actor.id,
+            assigned_by_name=actor.full_name,
+            assigned_at=now,
+            notes=payload.notes or f"Fulfilled request {req.request_code}",
+            status=EquipmentAssignmentStatus.ACTIVE,
+        )
+    )
+    req.status = EquipmentRequestStatus.ASSIGNED
+    req.assigned_device_codes = device.equipment_code
+    req.assigned_at = now
+    if code_val:
+        req.patient_code = code_val
+    if enc_id:
+        req.encounter_id = enc_id
+
+    _log_audit(
+        db,
+        device,
+        event_type="assigned",
+        details=(
+            f"Assigned {device.equipment_code} for request {req.request_code} "
+            f"({req.department}{f' · {code_val}' if code_val else ''})."
+        ),
+        actor=actor,
+        previous_status=prev_status.value,
+        new_status=EquipmentStatus.IN_USE.value,
+        activity_tone=ActivityTone.INFO,
+    )
+    db.commit()
+    db.refresh(req)
+    return _to_request_response(req)
+
+
+def return_device_with_condition(
+    db: Session,
+    device_id: uuid.UUID,
+    payload: EquipmentConditionReturnPayload,
+    actor: User,
+) -> dict[str, str]:
+    """Return an assigned device with condition check; updates linked request to RETURNED."""
+    device = db.execute(
+        select(EquipmentDevice)
+        .where(EquipmentDevice.id == device_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+    if device is None:
+        raise HTTPException(status_code=404, detail="Equipment not found.")
+
+    active = db.execute(
+        select(EquipmentAssignment).where(
+            EquipmentAssignment.device_id == device.id,
+            EquipmentAssignment.status == EquipmentAssignmentStatus.ACTIVE,
+        )
+    ).scalar_one_or_none()
+    if active is None and device.status != EquipmentStatus.IN_USE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Equipment is not currently assigned or in use.",
+        )
+
+    now = _utcnow()
+    prev_status = device.status
+    if payload.condition == "good":
+        next_status = EquipmentStatus.AVAILABLE
+        note_tag = "Condition OK — cleared and returned to Available."
+    elif payload.condition == "damaged":
+        next_status = (
+            EquipmentStatus.UNAVAILABLE
+            if payload.mark_unavailable_if_damaged
+            else EquipmentStatus.UNDER_MAINTENANCE
+        )
+        note_tag = f"Returned damaged — marked {EQUIPMENT_STATUS_LABELS[next_status]}."
+    else:
+        next_status = EquipmentStatus.PENDING_INSPECTION
+        note_tag = "Returned — awaiting cleaning and safety inspection."
+
+    if active is not None:
+        active.status = EquipmentAssignmentStatus.RETURNED
+        active.returned_at = now
+        active.returned_by_user_id = actor.id
+        active.returned_by_name = actor.full_name
+        active.return_notes = (
+            f"{note_tag} {payload.return_notes.strip()}"
+            if payload.return_notes
+            else note_tag
+        )[:400]
+        if payload.condition == "good":
+            active.cleaning_confirmed = True
+            active.safety_check_confirmed = True
+            active.inspected_at = now
+            active.inspected_by_user_id = actor.id
+            active.inspected_by_name = actor.full_name
+
+    device.status = next_status
+
+    # Mark any linked ASSIGNED request containing this equipment_code as RETURNED.
+    linked_reqs = db.execute(
+        select(EquipmentRequest).where(
+            EquipmentRequest.status == EquipmentRequestStatus.ASSIGNED,
+            or_(
+                EquipmentRequest.assigned_device_codes == device.equipment_code,
+                EquipmentRequest.assigned_device_codes.ilike(f"%{device.equipment_code}%"),
+            ),
+        )
+    ).scalars().all()
+    for req in linked_reqs:
+        req.status = EquipmentRequestStatus.RETURNED
+        req.returned_at = now
+
+    _log_audit(
+        db,
+        device,
+        event_type="returned",
+        details=f"{device.equipment_code}: {note_tag}",
+        actor=actor,
+        previous_status=prev_status.value,
+        new_status=next_status.value,
+        activity_tone=(
+            ActivityTone.SUCCESS
+            if payload.condition == "good"
+            else ActivityTone.WARNING
+        ),
+    )
+    db.commit()
+    return {
+        "device_code": device.equipment_code,
+        "status": next_status.value,
+        "status_label": EQUIPMENT_STATUS_LABELS[next_status],
+        "message": note_tag,
+    }

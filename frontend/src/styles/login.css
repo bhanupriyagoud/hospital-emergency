@@ -1,0 +1,1198 @@
+/* ==========================================================================
+   Login Page — Hospital Emergency Resource Coordination
+   Palette:
+     Deep Teal:        #004B5A
+     Dark Navy:        #073B4C
+     Primary Teal:     #009C9A
+     Bright Turquoise: #36D6D0
+     Light Background: #F1F7FC
+     White:            #FFFFFF
+     Main Text:        #102C4A
+   ========================================================================== */
+
+html.login-page-active,
+body.login-page-active {
+  min-height: 100%;
+  height: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html.login-page-active::-webkit-scrollbar,
+body.login-page-active::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.login-page {
+  --login-deep-teal: #004b5a;
+  --login-dark-navy: #073b4c;
+  --login-primary-teal: #009c9a;
+  --login-bright-turquoise: #36d6d0;
+  --login-light-bg: #f1f7fc;
+  --login-white: #ffffff;
+  --login-main-text: #102c4a;
+  --login-muted-text: #526c85;
+  --login-subtle-text: #6e869c;
+  --login-border: #d4e2ed;
+  --login-border-hover: #9db8cc;
+
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  height: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  background-color: var(--login-light-bg);
+  color: var(--login-main-text);
+}
+
+.login-page::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.login-page-content {
+  width: 100%;
+  min-height: calc(100vh + 120px);
+  min-height: calc(100dvh + 120px);
+  height: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(calc(100dvh + 120px), max-content);
+  align-items: stretch;
+}
+
+/* --------------------------------------------------------------------------
+   Left Panel — Brand, Hospital Showcase, Features, ECG, Footer
+   -------------------------------------------------------------------------- */
+
+.login-brand-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: max-content;
+  height: auto;
+  min-width: 0;
+  padding: clamp(1.85rem, 3.2vh, 2.6rem) clamp(1.5rem, 3.2vw, 3rem) clamp(2rem, 3.5vh, 2.8rem);
+  background: linear-gradient(
+    145deg,
+    #004b5a 0%,
+    #073b4c 42%,
+    #052f3d 76%,
+    #005766 100%
+  );
+  background-size: 200% 200%;
+  animation: login-gradient-drift 18s ease-in-out infinite;
+  color: var(--login-white);
+  overflow: clip;
+  isolation: isolate;
+}
+
+.brand-panel-aurora {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      52% 48% at 18% 16%,
+      rgba(54, 214, 208, 0.2) 0%,
+      rgba(54, 214, 208, 0) 70%
+    ),
+    radial-gradient(
+      56% 50% at 86% 78%,
+      rgba(0, 156, 154, 0.24) 0%,
+      rgba(0, 156, 154, 0) 72%
+    );
+  animation: login-aurora-shift 16s ease-in-out infinite alternate;
+}
+
+.brand-panel-grid {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.06;
+  background-image:
+    linear-gradient(to right, #ffffff 1px, transparent 1px),
+    linear-gradient(to bottom, #ffffff 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 45% 40%, #000 18%, transparent 78%);
+}
+
+.brand-panel-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(0.75rem, 1.7vh, 1.35rem);
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 665px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.brand-panel-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(0.75rem, 1.4vw, 1.15rem);
+}
+
+.hospital-logo {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.hospital-logo--lg {
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.28));
+}
+
+.hospital-logo--lg svg {
+  width: clamp(48px, 6.2vh, 66px);
+  height: clamp(48px, 6.2vh, 66px);
+}
+
+.hospital-logo--md {
+  filter: drop-shadow(0 10px 20px rgba(0, 75, 90, 0.2));
+}
+
+.hospital-logo--md svg {
+  width: clamp(40px, 5.5vh, 56px);
+  height: clamp(40px, 5.5vh, 56px);
+}
+
+.brand-panel-titles {
+  min-width: 0;
+}
+
+.brand-panel-heading {
+  margin: 0;
+  font-size: clamp(1.22rem, min(2.05vw, 3.1vh), 1.95rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+  color: var(--login-white);
+}
+
+.brand-panel-tagline {
+  margin: clamp(0.22rem, 0.55vh, 0.45rem) 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: clamp(0.84rem, 1.3vh, 0.96rem);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: #a9f0ed;
+}
+
+.brand-panel-tagline::before {
+  content: '';
+  width: 24px;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--login-bright-turquoise), transparent);
+}
+
+/* Hospital Building Showcase */
+.brand-hospital-frame {
+  position: relative;
+  flex: none;
+  width: 100%;
+  max-width: 665px;
+  height: 260px;
+  margin: 0 auto;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(54, 214, 208, 0.26);
+  box-shadow:
+    0 20px 44px -12px rgba(2, 24, 33, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  background-color: #062b38;
+}
+
+.brand-hospital-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 54%;
+  transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.brand-hospital-frame:hover .brand-hospital-image {
+  transform: scale(1.025);
+}
+
+.brand-hospital-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(7, 59, 76, 0.06) 0%,
+      rgba(7, 59, 76, 0.14) 55%,
+      rgba(5, 42, 54, 0.58) 100%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(0, 75, 90, 0.18) 0%,
+      transparent 40%,
+      rgba(0, 156, 154, 0.12) 100%
+    );
+}
+
+/* Feature Highlights */
+.brand-features {
+  flex-shrink: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: clamp(0.75rem, 1.3vh, 1.05rem);
+}
+
+.brand-feature-item {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.65rem, 1vw, 0.95rem);
+  padding: clamp(0.72rem, 1.25vh, 0.95rem) clamp(0.85rem, 1.3vw, 1.1rem);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
+}
+
+.brand-feature-item:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(54, 214, 208, 0.34);
+  transform: translateX(3px);
+}
+
+.brand-feature-icon {
+  width: clamp(34px, 4.6vh, 42px);
+  height: clamp(34px, 4.6vh, 42px);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--login-bright-turquoise);
+  background: linear-gradient(
+    145deg,
+    rgba(54, 214, 208, 0.2),
+    rgba(0, 156, 154, 0.12)
+  );
+  border: 1px solid rgba(54, 214, 208, 0.28);
+}
+
+.brand-feature-copy {
+  min-width: 0;
+}
+
+.brand-feature-title {
+  margin: 0;
+  font-size: clamp(0.86rem, 1.28vh, 0.95rem);
+  font-weight: 700;
+  line-height: 1.22;
+  color: var(--login-white);
+}
+
+.brand-feature-desc {
+  margin: 0.12rem 0 0;
+  font-size: clamp(0.75rem, 1.12vh, 0.825rem);
+  line-height: 1.32;
+  color: rgba(226, 244, 247, 0.8);
+}
+
+/* ECG Heartbeat Line */
+.brand-ecg-wrap {
+  flex-shrink: 0;
+  height: clamp(22px, 3.6vh, 36px);
+  display: flex;
+  align-items: center;
+  opacity: 0.9;
+  mask-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+}
+
+.brand-ecg-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.brand-ecg-pulse {
+  stroke-dasharray: 140 760;
+  stroke-dashoffset: 900;
+  filter: drop-shadow(0 0 6px rgba(54, 214, 208, 0.65));
+  animation: ecg-sweep 4.6s linear infinite;
+}
+
+.brand-panel-footer {
+  flex-shrink: 0;
+  padding-top: clamp(0.8rem, 1.4vh, 1.15rem);
+  padding-bottom: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.13);
+  font-size: clamp(0.7rem, 1.05vh, 0.78rem);
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  line-height: 1.35;
+  color: rgba(209, 236, 241, 0.78);
+  text-align: center;
+}
+
+/* --------------------------------------------------------------------------
+   Right Panel — Light Gradient, Soft Cross Decor, Secure Badge, Login Card
+   -------------------------------------------------------------------------- */
+
+.login-form-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: max-content;
+  height: auto;
+  min-width: 0;
+  padding: clamp(2.8rem, 5.2vh, 4rem) clamp(1.25rem, 3vw, 2.75rem) clamp(0.85rem, 2vh, 1.75rem);
+  background: linear-gradient(
+    145deg,
+    #e6f2fa 0%,
+    #f1f7fc 42%,
+    #ffffff 74%,
+    #e8f5f6 100%
+  );
+  background-size: 180% 180%;
+  animation: login-gradient-drift 20s ease-in-out infinite reverse;
+  overflow: clip;
+  isolation: isolate;
+}
+
+/* Decorative Floating Crosses & Ambient Orbs */
+.login-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.decor-orb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  filter: none;
+}
+
+.decor-orb--top {
+  background: radial-gradient(
+    260px 260px at 94% 4%,
+    rgba(54, 214, 208, 0.2) 0%,
+    rgba(54, 214, 208, 0) 72%
+  );
+}
+
+.decor-orb--bottom {
+  background: radial-gradient(
+    280px 280px at 6% 96%,
+    rgba(0, 156, 154, 0.13) 0%,
+    rgba(0, 156, 154, 0) 72%
+  );
+}
+
+.decor-cross {
+  position: absolute;
+  color: var(--login-primary-teal);
+  opacity: 0.08;
+  animation: cross-float 9s ease-in-out infinite;
+}
+
+.decor-cross--1 {
+  top: 7%;
+  left: 8%;
+  animation-delay: 0s;
+  animation-duration: 10s;
+}
+
+.decor-cross--2 {
+  top: 22%;
+  right: 11%;
+  color: var(--login-bright-turquoise);
+  opacity: 0.16;
+  animation-delay: -2s;
+  animation-duration: 8.5s;
+}
+
+.decor-cross--3 {
+  bottom: 9%;
+  left: 6%;
+  opacity: 0.065;
+  animation-delay: -4s;
+  animation-duration: 12s;
+}
+
+.decor-cross--4 {
+  bottom: 24%;
+  right: 8%;
+  opacity: 0.1;
+  animation-delay: -1.5s;
+  animation-duration: 9.5s;
+}
+
+.decor-cross--5 {
+  bottom: 6%;
+  right: 22%;
+  color: var(--login-deep-teal);
+  opacity: 0.055;
+  animation-delay: -5.5s;
+  animation-duration: 11s;
+}
+
+.decor-cross--6 {
+  top: 44%;
+  left: 4%;
+  color: var(--login-bright-turquoise);
+  opacity: 0.14;
+  animation-delay: -3s;
+  animation-duration: 7.5s;
+}
+
+/* Upper-right Badges (DEMO MODE + Secure & Encrypted) */
+.login-top-badges {
+  position: absolute;
+  top: clamp(0.75rem, 1.6vh, 1.4rem);
+  right: clamp(1rem, 2vw, 1.65rem);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.demo-mode-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.72rem;
+  border-radius: 999px;
+  background-color: #fff7e6;
+  border: 1px solid #f5cf86;
+  color: #8a5300;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  box-shadow: 0 4px 12px rgba(138, 83, 0, 0.08);
+}
+
+.secure-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(0, 156, 154, 0.22);
+  box-shadow: 0 4px 14px rgba(7, 59, 76, 0.06);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--login-deep-teal);
+}
+
+.demo-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  background-color: #fffaf0;
+  border: 1px solid #f5d89a;
+  color: #7a4b00;
+  font-size: 0.78rem;
+  line-height: 1.42;
+}
+
+.demo-disclaimer-icon {
+  flex-shrink: 0;
+  margin-top: 0.12rem;
+  color: #b46d00;
+}
+
+.secure-indicator-icon {
+  color: var(--login-primary-teal);
+  flex-shrink: 0;
+}
+
+.secure-indicator-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.16);
+}
+
+/* Login Card */
+.login-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 444px;
+  padding: clamp(1.1rem, 2.5vh, 2.15rem) clamp(1.35rem, 2.4vw, 2.2rem) clamp(0.95rem, 2.1vh, 1.75rem);
+  border-radius: 20px;
+  background-color: var(--login-white);
+  border: 1px solid rgba(16, 44, 74, 0.08);
+  box-shadow:
+    0 24px 56px -18px rgba(7, 59, 76, 0.16),
+    0 6px 18px -6px rgba(16, 44, 74, 0.06);
+  animation: login-card-enter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.login-card-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: clamp(0.65rem, 1.8vh, 1.55rem);
+}
+
+.login-card-logo {
+  margin-bottom: clamp(0.35rem, 1vh, 0.9rem);
+}
+
+.login-card-title {
+  margin: 0;
+  font-size: clamp(1.38rem, 2.6vh, 1.78rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--login-main-text);
+}
+
+.login-card-subtitle {
+  margin: clamp(0.2rem, 0.5vh, 0.4rem) 0 0;
+  font-size: clamp(0.84rem, 1.3vh, 0.94rem);
+  color: var(--login-muted-text);
+}
+
+/* Form Controls (Scoped to .login-page) */
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.55rem, 1.35vh, 1.05rem);
+}
+
+.login-page .form-field {
+  gap: clamp(0.2rem, 0.45vh, 0.375rem);
+}
+
+.login-page .form-label {
+  font-size: clamp(0.8rem, 1.18vh, 0.85rem);
+  font-weight: 600;
+  color: var(--login-main-text);
+}
+
+.login-page .input-start-adornment {
+  position: absolute;
+  left: 0.9rem;
+  display: grid;
+  place-items: center;
+  color: #718ca3;
+  pointer-events: none;
+  transition: color 180ms ease;
+}
+
+.login-page .input-wrapper:focus-within .input-start-adornment {
+  color: var(--login-primary-teal);
+}
+
+.login-page .form-input {
+  min-height: clamp(40px, 5.4vh, 48px);
+  padding: clamp(0.45rem, 0.85vh, 0.68rem) 0.95rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--login-border);
+  background-color: #f8fbfd;
+  color: var(--login-main-text);
+  font-size: clamp(0.88rem, 1.28vh, 0.94rem);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    background-color 180ms ease;
+}
+
+.login-page .form-input--with-start {
+  padding-left: 2.75rem;
+}
+
+.login-page .form-input--with-toggle {
+  padding-right: 2.95rem;
+}
+
+.login-page .form-input::placeholder {
+  color: #89a0b4;
+}
+
+.login-page .form-input:hover {
+  border-color: var(--login-border-hover);
+  background-color: var(--login-white);
+}
+
+.login-page .form-input:focus {
+  outline: none;
+  background-color: var(--login-white);
+  border-color: var(--login-primary-teal);
+  box-shadow: 0 0 0 4px rgba(0, 156, 154, 0.14);
+}
+
+.login-page .form-input--error {
+  border-color: var(--color-error);
+  background-color: #fffafa;
+}
+
+.login-page .form-input--error:focus {
+  border-color: var(--color-error);
+  box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.12);
+}
+
+.login-page .password-toggle {
+  right: 0.45rem;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  color: #6b859c;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.login-page .password-toggle:hover {
+  background-color: #ebf4f8;
+  color: var(--login-deep-teal);
+}
+
+.login-page .password-toggle:active {
+  transform: scale(0.94);
+}
+
+.login-page .password-toggle-icon {
+  display: grid;
+  place-items: center;
+  animation: icon-swap 180ms ease-out;
+}
+
+/* Remember Me & Forgot Password Row */
+.login-options-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: -0.15rem;
+}
+
+.login-checkbox-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--login-muted-text);
+  cursor: pointer;
+  user-select: none;
+  transition: color 150ms ease;
+}
+
+.login-checkbox-label:hover {
+  color: var(--login-main-text);
+}
+
+.login-checkbox-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.login-checkbox-box {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  border: 1.5px solid #b5cad9;
+  background-color: var(--login-white);
+  color: transparent;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.login-checkbox-input:checked + .login-checkbox-box {
+  background-color: var(--login-primary-teal);
+  border-color: var(--login-primary-teal);
+  color: var(--login-white);
+}
+
+.login-checkbox-input:focus-visible + .login-checkbox-box {
+  box-shadow: 0 0 0 3px rgba(0, 156, 154, 0.22);
+  border-color: var(--login-primary-teal);
+}
+
+.login-forgot-link {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--login-primary-teal);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.login-forgot-link:hover {
+  color: var(--login-deep-teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Primary Login Button */
+.login-submit-btn {
+  position: relative;
+  width: 100%;
+  min-height: clamp(41px, 5.5vh, 49px);
+  margin-top: clamp(0.05rem, 0.25vh, 0.25rem);
+  padding: clamp(0.45rem, 0.9vh, 0.72rem) 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border: none;
+  border-radius: 12px;
+  background: linear-gradient(
+    135deg,
+    #009c9a 0%,
+    #00747d 52%,
+    #004b5a 100%
+  );
+  background-size: 160% 160%;
+  background-position: 0% 50%;
+  color: var(--login-white);
+  font-size: clamp(0.9rem, 1.32vh, 0.98rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -8px rgba(0, 108, 120, 0.55);
+  transition:
+    background-position 280ms ease,
+    transform 180ms ease,
+    box-shadow 220ms ease;
+}
+
+.login-submit-btn:hover {
+  background-position: 100% 50%;
+  transform: translateY(-1.5px);
+  box-shadow: 0 14px 28px -8px rgba(0, 75, 90, 0.58);
+}
+
+.login-submit-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 6px 14px -6px rgba(0, 75, 90, 0.5);
+}
+
+.login-submit-btn:focus-visible {
+  outline: 2px solid var(--login-bright-turquoise);
+  outline-offset: 2px;
+}
+
+.login-submit-arrow {
+  transition: transform 200ms ease;
+}
+
+.login-submit-btn:hover .login-submit-arrow {
+  transform: translateX(3px);
+}
+
+/* OR Divider */
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin: clamp(0.6rem, 1.55vh, 1.25rem) 0;
+  color: var(--login-subtle-text);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background-color: #dde8f0;
+}
+
+.login-new-user-prompt {
+  margin: 0 0 clamp(0.26rem, 0.6vh, 0.5rem);
+  text-align: center;
+  font-size: clamp(0.78rem, 1.15vh, 0.84rem);
+  color: var(--login-muted-text);
+}
+
+/* Secondary Outlined Register Button */
+.login-register-btn {
+  width: 100%;
+  min-height: clamp(39px, 5.2vh, 47px);
+  padding: clamp(0.42rem, 0.85vh, 0.68rem) 1.15rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--login-primary-teal);
+  background-color: transparent;
+  color: var(--login-deep-teal);
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 160ms ease;
+}
+
+.login-register-btn:hover {
+  background-color: rgba(0, 156, 154, 0.08);
+  border-color: var(--login-deep-teal);
+  color: var(--login-dark-navy);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.login-register-btn:active {
+  transform: translateY(0);
+}
+
+/* Security Message */
+.login-security-note {
+  margin: clamp(0.55rem, 1.35vh, 1.15rem) 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  font-size: clamp(0.75rem, 1.08vh, 0.81rem);
+  font-weight: 500;
+  color: var(--login-subtle-text);
+}
+
+.login-security-note svg {
+  color: var(--login-primary-teal);
+  flex-shrink: 0;
+}
+
+.login-staff-note {
+  margin: clamp(0.32rem, 0.75vh, 0.6rem) 0 0;
+  text-align: center;
+  font-size: clamp(0.67rem, 0.96vh, 0.73rem);
+  color: var(--login-subtle-text);
+  line-height: 1.35;
+}
+
+/* --------------------------------------------------------------------------
+   Animations
+   -------------------------------------------------------------------------- */
+
+@keyframes login-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes login-gradient-drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes login-aurora-shift {
+  from {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(2%, 2%, 0) scale(1.05);
+  }
+}
+
+@keyframes cross-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--cross-rot, 0deg));
+  }
+  50% {
+    transform: translateY(-10px) rotate(calc(var(--cross-rot, 0deg) + 5deg));
+  }
+}
+
+@keyframes ecg-sweep {
+  from {
+    stroke-dashoffset: 900;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes icon-swap {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Breakpoints
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1120px) {
+  .login-page-content {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .login-brand-panel {
+    padding: clamp(1.25rem, 2.4vh, 2rem) 1.5rem 1.5rem;
+  }
+
+  .brand-hospital-frame {
+    height: clamp(180px, 28vh, 240px);
+  }
+}
+
+@media (max-width: 960px) {
+  .login-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    height: auto;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .login-page-content {
+    min-height: 100vh;
+    min-height: 100dvh;
+    grid-template-columns: 1fr;
+    grid-template-rows: max-content max-content;
+  }
+
+  .login-brand-panel,
+  .login-form-panel {
+    min-height: max-content;
+    height: auto;
+    overflow: clip;
+  }
+
+  .login-brand-panel {
+    padding: 1.75rem 1.5rem 1.5rem;
+  }
+
+  .brand-panel-inner {
+    max-width: 680px;
+    gap: 1.15rem;
+  }
+
+  .brand-hospital-frame {
+    flex: none;
+    aspect-ratio: 16 / 6.5;
+    max-height: 220px;
+  }
+
+  .brand-features {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+
+  .brand-feature-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.8rem 0.85rem;
+  }
+
+  .brand-ecg-wrap {
+    height: 28px;
+  }
+
+  .login-form-panel {
+    padding: 4rem 1.25rem 2.75rem;
+    justify-content: flex-start;
+  }
+
+  .login-top-badges {
+    top: 1.1rem;
+    right: 1.25rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .brand-features {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .brand-feature-item {
+    flex-direction: row;
+    align-items: center;
+    padding: 0.7rem 0.85rem;
+  }
+}
+
+@media (max-width: 560px) {
+  .login-brand-panel {
+    padding: 1.35rem 1.1rem 1.2rem;
+  }
+
+  .brand-panel-header {
+    gap: 0.85rem;
+  }
+
+  .hospital-logo--lg svg {
+    width: 52px;
+    height: 52px;
+  }
+
+  .brand-panel-heading {
+    font-size: 1.22rem;
+  }
+
+  .brand-panel-tagline {
+    font-size: 0.86rem;
+    margin-top: 0.25rem;
+  }
+
+  .brand-hospital-frame {
+    aspect-ratio: 16 / 8.2;
+    max-height: 185px;
+    border-radius: 14px;
+  }
+
+  .brand-feature-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+
+  .brand-feature-title {
+    font-size: 0.88rem;
+  }
+
+  .brand-feature-desc {
+    font-size: 0.78rem;
+  }
+
+  .brand-panel-footer {
+    font-size: 0.72rem;
+  }
+
+  .login-form-panel {
+    padding: 3.6rem 1rem 2rem;
+  }
+
+  .login-top-badges {
+    top: 0.9rem;
+    right: 1rem;
+  }
+
+  .demo-mode-badge {
+    padding: 0.34rem 0.6rem;
+    font-size: 0.68rem;
+  }
+
+  .secure-indicator {
+    padding: 0.34rem 0.7rem;
+    font-size: 0.72rem;
+  }
+
+  .login-card {
+    padding: 1.75rem 1.35rem 1.5rem;
+    border-radius: 18px;
+  }
+
+  .login-card-title {
+    font-size: 1.5rem;
+  }
+
+  .login-options-row {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced Motion
+   -------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .login-brand-panel,
+  .brand-panel-aurora,
+  .brand-ecg-pulse,
+  .login-form-panel,
+  .decor-cross,
+  .login-card,
+  .login-page .password-toggle-icon {
+    animation: none;
+  }
+
+  .brand-hospital-image,
+  .brand-feature-item,
+  .login-page .form-input,
+  .login-page .input-start-adornment,
+  .login-page .password-toggle,
+  .login-checkbox-box,
+  .login-submit-btn,
+  .login-submit-arrow,
+  .login-register-btn {
+    transition: none;
+  }
+}

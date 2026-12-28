@@ -1,0 +1,132 @@
+:root {
+  --color-sidebar: #0b3940;
+  --color-sidebar-deep: #07292e;
+  --color-sidebar-accent: #13545e;
+  --color-sidebar-text: #eaf4f5;
+  --color-sidebar-muted: #9dc0c5;
+  --color-sidebar-border: rgba(255, 255, 255, 0.12);
+
+  --color-teal: #0d7c86;
+  --color-teal-hover: #0a656d;
+  --color-teal-soft: #e6f4f5;
+
+  --color-blue: #1b6ca8;
+  --color-blue-hover: #145382;
+  --color-blue-soft: #ebf4fb;
+
+  --color-bg: #f1f5f8;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f7fafb;
+  --color-border: #d5e0e6;
+  --color-border-strong: #b8c9d2;
+
+  --color-text: #102a30;
+  --color-text-secondary: #48636a;
+  --color-text-muted: #667e85;
+
+  --color-error: #b42318;
+  --color-error-bg: #fef3f2;
+  --color-error-border: #fecdca;
+
+  --color-notice: #16527d;
+  --color-notice-bg: #eef6fc;
+  --color-notice-border: #c2ddf2;
+
+  --color-warning: #854d0e;
+  --color-warning-bg: #fff8eb;
+  --color-warning-border: #f3d79e;
+
+  --shadow-card:
+    0 1px 2px rgba(11, 45, 51, 0.04),
+    0 10px 28px rgba(11, 45, 51, 0.07);
+  --shadow-focus: 0 0 0 3px rgba(13, 124, 134, 0.22);
+  --shadow-focus-error: 0 0 0 3px rgba(180, 35, 24, 0.16);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  color-scheme: light;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+}
+
+/* Hide visible scrollbars globally (except on /login) without disabling scrolling */
+html:not(.login-page-active),
+body:not(.login-page-active),
+html:not(.login-page-active) * {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html:not(.login-page-active)::-webkit-scrollbar,
+body:not(.login-page-active)::-webkit-scrollbar,
+html:not(.login-page-active) *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-blue);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+a:hover {
+  color: var(--color-blue-hover);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

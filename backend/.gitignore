@@ -1,0 +1,22 @@
+
+# Private uploaded medical documents
+private_uploads/
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environment
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Pytest cache
+.pytest_cache/
+
+# Private uploaded medical documents
+private_uploads/
